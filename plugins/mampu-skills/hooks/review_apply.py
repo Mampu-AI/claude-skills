@@ -3,7 +3,7 @@
 
 The review fork only writes spool JSON under ~/.cache/sapot-work-loop/spool/; this is the only reader.
 Per file: refuse the whole file when any string looks like a secret (same regex the server applies),
-otherwise POST each record to work/records (python3 urllib, 5 s timeout, token resolved like
+otherwise POST each record to work/records, with the home (`scope`) the review chose (python3 urllib, 5 s timeout, token resolved like
 hooks/lib/work_api.sh). A file whose records all reached the server (2xx or a 4xx refusal that will not
 change on retry) moves to spool/done/; a file the server could not be reached for stays for the next Stop,
 up to MAX_ATTEMPTS, then moves to done/ with the attempt count. Each posted record is marked in the file at
@@ -46,6 +46,7 @@ RECORD_FIELDS = ("slug", "area", "name", "description", "type", "audience", "bod
 AREAS = ("dev", "flows", "channels", "clients", "docs", "ops", "sales", "support")
 AUDIENCES = ("all", "dev", "sales", "ops", "support")
 DESCRIPTION_MAX = 220
+TEAM = "team"  # the home everyone reads; any other home is the private one of a code repo
 AREA_OF = {
     "flows": ("flow", "knowledge", "automation", "calendar", "message-sequence", "ai-attribute"),
     "channels": ("whatsapp", "social", "comment", "conversation", "assignment", "inbox", "channel"),
@@ -111,7 +112,9 @@ def strings(node):
 
 
 def fit(record):
-    """The record as the server will take it: a topic and audience from its lists, a description within its limit."""
+    """The record as the server will take it: a topic and audience from its lists, a description within its limit.
+    A private home goes as the review wrote it: a home the server refuses (unknown, or of a code repo this person
+    does not have) loses the record, it is never filed in the team home instead."""
     fitted = {field: record.get(field) for field in RECORD_FIELDS}
     area = str(fitted.get("area") or "").strip().lower()
     if area not in AREAS:
@@ -123,6 +126,9 @@ def fit(record):
     if len(description) > DESCRIPTION_MAX:
         description = description[: DESCRIPTION_MAX - 1].rsplit(" ", 1)[0].rstrip(" ,;:-") + "…"
     fitted["description"] = description
+    scope = str(record.get("scope") or TEAM).strip().lower()
+    if scope != TEAM:
+        fitted["scope"] = scope
     return fitted
 
 

@@ -107,6 +107,12 @@ def _routes(method, path, body):
             return 422, {"error": "audience must be one of all, dev, sales, ops, support"}
         if len(" ".join(str(body.get("description") or "").split())) > 220:
             return 422, {"error": "description must be at most 220 characters"}
+        # private homes: this caller has the app code repo and not the agent one; an unknown home is refused
+        scope = body.get("scope", "team")
+        if scope not in ("team", "app", "agent", "calendar"):
+            return 422, {"error": "scope must be one of team, app, agent, calendar"}
+        if scope not in ("team", "app"):
+            return 422, {"error": "you cannot write to the %s records: they belong to a code repo you do not have." % scope}
         if body.get("slug") == "slow-record":
             time.sleep(3)  # longer than the caller waits: stands in for Claude Code killing the hook at its timeout
         return 200, {"slug": body["slug"], "action": "created", "url": "https://github.invalid/records/%s" % body["slug"]}

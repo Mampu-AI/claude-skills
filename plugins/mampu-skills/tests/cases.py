@@ -514,6 +514,29 @@ check("the records review is told the server's exact topics, audiences and descr
       "`dev`, `flows`, `channels`, `clients`, `docs`, `ops`, `sales` or `support`" in prompt
       and "`all`, `dev`, `sales`, `ops` or `support`" in prompt and "220 characters" in prompt)
 
+# A record lives in the team home or in the private home of the code repo it is about. The review picks the home by
+# meaning; the applier sends it as written and never moves a refused record into the team home.
+scope_file = SPOOL / f"{sid}-202610141205.json"
+scope_file.write_text(json.dumps({"session": sid, "records": [
+    dict(good, slug="app-inside-record", scope="App"), dict(good, slug="team-record", scope="team"),
+    dict(good, slug="agent-inside-record", scope="agent"), dict(good, slug="odd-home-record", scope="platform")]}))
+run("review_apply.py", base(sid, "Stop", stop_hook_active=False))
+scoped = [r["body"] for r in requests()]
+by_slug = {b["slug"]: b for b in scoped}
+check("review_apply sends a private home with the record and leaves the team home unnamed",
+      by_slug.get("app-inside-record", {}).get("scope") == "app" and "scope" not in by_slug.get("team-record", {"scope": 1}), scoped)
+check("review_apply sends a refused private record once and never again in the team home",
+      [b.get("scope") for b in scoped if b["slug"] == "agent-inside-record"] == ["agent"]
+      and [b.get("scope") for b in scoped if b["slug"] == "odd-home-record"] == ["platform"]
+      and (SPOOL / "done" / scope_file.name).exists(), scoped)
+log_text = (STATE_DIR / "review_apply.log").read_text()
+check("review_apply logs the home a record was refused for",
+      "REFUSED agent-inside-record: you cannot write to the agent records" in log_text
+      and "REFUSED odd-home-record: scope must be one of" in log_text and "OK app-inside-record" in log_text, log_text[-600:])
+check("the records review is told how to pick a record's home and what never to write",
+      all(text in prompt for text in ("`scope`", "`team`", "`app`", "`agent`", "`calendar`", '"scope": "team|app|agent|calendar"',
+                                      "way round a platform check", "management rule")), prompt[-900:])
+
 # ---------------------------------------------------------------- one-time recovery of refused records
 # Before records were fitted, the server refused about half of them and they were set aside. Once per computer the
 # applier re-sends the latest version of each refused record from the last 14 days, fitted, but only when the
