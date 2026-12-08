@@ -34,15 +34,33 @@ Signals (any one warrants action):
   task, it's wrong. Slug = lowercase words joined by `-`; `area` = exactly one of
   `dev`, `flows`, `channels`, `clients`, `docs`, `ops`, `sales` or `support` (the server refuses any other).
 - `audience`: `all`, `dev`, `sales`, `ops` or `support` — who should read it.
+- `scope`: the home the record lives in. Choose it by what the record is ABOUT, judged by meaning, never by
+  which words it uses:
+  - `team`: how the product is used and set up, client work, team procedures, tools the team runs. Everyone
+    signed in reads it. Write it in product terms (the screen, the setting, the behaviour, the command a
+    person types): no source paths, no function, class, table or config-key names, no code.
+  - `app`, `agent` or `calendar`: how that code repo works INSIDE — how its code, prompts, models, runtime,
+    jobs or data decide things (`app` = the web app and dashboard, `agent` = the flow agent runtime and
+    designer AI, `calendar` = the calendar service). Only people who can read that repo are shown it, and it
+    may carry code detail.
+  - One lesson with both sides is TWO records: what a teammate does on the product in `team`, why the
+    platform behaves that way inside in the private home. Never put the inside part in a `team` record
+    reworded in product terms — that is the leak this field exists to stop.
+  - A record that already exists stays in the home it lives in; keep its `scope`.
 - `description`: one line, at most 220 characters, saying when to read the record.
 - Do NOT capture: environment/setup failures (capture the fix instead), "tool X is broken" claims,
   transient errors that resolved, one-off tasks, or approaches that never actually worked.
 - Never include secrets, tokens, passwords, customer personal data, hosts, or account numbers. The applier
   and the server both refuse a record that looks like it carries one.
+- Never write a record that teaches a way round a platform check (a save limit, an access rule, a refusal, a
+  route the platform does not offer on purpose) or that goes against a management rule. If the session did
+  such a thing, name it in the debrief under `avoid` and write no record for it.
+- A record shown as a management rule is followed as written and wins over any team record. You cannot
+  change one: when a session's lesson disagrees with it, say so in the debrief and leave the record alone.
 
 ## Ownership — records only
 
-- You write RECORDS for the team's records repo, through the spool file. Nothing else: no skills, no
+- You write RECORDS for the team's records, through the spool file. Nothing else: no skills, no
   memory files, no repo edits, no messages.
 - Read-before-write: before updating a record, read its current text — `internal_doc_get` (and `internal_doc_search`
   to find it) if those tools are available to you — and base the change on that text. A record you cannot
@@ -70,11 +88,11 @@ Signals (any one warrants action):
   "records": [
     {"action": "create|update", "slug": "<class-slug>", "area": "dev|flows|channels|clients|docs|ops|sales|support", "name": "<Title case name>",
      "description": "<one line: when to read this>", "type": "procedure|decision",
-     "audience": "all|dev|sales|ops|support", "why": "<one line: the signal that warranted it>",
+     "audience": "all|dev|sales|ops|support", "scope": "team|app|agent|calendar", "why": "<one line: the signal that warranted it>",
      "body": "<full Markdown body>"}
   ]
 }
 ```
 
-The debrief stays in the spool file for the person to read; the records are posted to the team repo by the
-plugin's applier. Finish with a 3–6 line plain summary of what you wrote.
+The debrief stays in the spool file for the person to read; the records are posted by the plugin's applier, each
+to its home. A private home the person has no code repo for is refused there and the record is dropped. Finish with a 3–6 line plain summary of what you wrote.
