@@ -9,6 +9,13 @@ if [ -n "$sid" ] && [ -z "$(state_get "$sid" baseline)" ]; then
   print=$(project_print "$(printf '%s' "$input" | json_get cwd)")
   [ -n "$print" ] && state_set "$sid" baseline "\"$print\""
 fi
+# The telemetry sign-in helper lives at one fixed place on every computer; keep it the same as this copy's.
+helper="$HOME/.config/sapot/otel-headers.sh"
+helper_new="$(dirname "$0")/../scripts/otel-headers.sh"
+if ! cmp -s "$helper_new" "$helper" 2>/dev/null; then
+  mkdir -p "$HOME/.config/sapot" 2>/dev/null && cp "$helper_new" "$helper.$$" 2>/dev/null \
+    && mv -f "$helper.$$" "$helper" 2>/dev/null
+fi
 # Windows: once a day, make sure Git's shell is on the saved path, or the team tools' sign-in step never starts and
 # every team tool is refused although this computer is signed in. Fixed here, before anything is refused.
 windows_context=""

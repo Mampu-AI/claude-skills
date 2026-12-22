@@ -1137,6 +1137,42 @@ named_headers = json.loads(named.stdout or "{}")
 check("the team tools' sign-in step names the computer even with no sign-in",
       named_headers.get("X-Work-Device") == "wei-laptop-1" and "Authorization" not in named_headers, named.stdout)
 
+# --- the telemetry sign-in helper at a fixed place ------------------------------------------------------
+# The organization's managed settings name one command for every computer. The plugin's own folder name changes on each
+# update, so each session start puts a small helper at a fixed place that runs the newest copy's headers script.
+TELEMETRY_COMMAND = 'sh -c "exec sh ~/.config/sapot/otel-headers.sh"'
+spaced = WORK / "home of Zhun Jie"
+copies = spaced / ".claude" / "plugins" / "cache" / "mampu" / "mampu-skills"
+for age, copy in ((1000, "aaaaaaaaaaaa"), (0, "bbbbbbbbbbbb")):
+    (copies / copy / "scripts").mkdir(parents=True)
+    script = copies / copy / "scripts" / "sapot-headers.sh"
+    script.write_text('printf \'{"Authorization": "Bearer %s"}\\n\' "' + copy + '"\n', newline="\n")
+    os.utime(script, (time.time() - age, time.time() - age))
+helper = spaced / ".config" / "sapot" / "otel-headers.sh"
+at_home = {**os.environ, "HOME": str(spaced), "USERPROFILE": str(spaced)}
+
+
+def telemetry_headers():
+    # shell=True is this system's own shell (cmd on Windows, sh elsewhere), as Claude Code runs a helper command
+    return subprocess.run(TELEMETRY_COMMAND, shell=True, capture_output=True, text=True, env=at_home, timeout=20)
+
+
+rc, out, err, _ = run("session_start.sh", base("sess-otel-0001", "SessionStart", source="startup"),
+                      env={"HOME": str(spaced), "SAPOT_WORK_TOKEN": ""})
+check("telemetry helper → put in place at session start, even before sign-in", rc == 0 and helper.is_file(), err)
+got = telemetry_headers()
+check("telemetry helper → the managed command prints the newest copy's sign-in header",
+      got.stdout.strip() == '{"Authorization": "Bearer bbbbbbbbbbbb"}', got.stdout + got.stderr)
+helper.write_text("echo old\n", newline="\n")
+run("session_start.sh", base("sess-otel-0002", "SessionStart", source="startup"), env={"HOME": str(spaced)})
+check("telemetry helper → an outdated one is replaced", "echo old" not in helper.read_text())
+for copy in copies.iterdir():
+    (copy / "scripts" / "sapot-headers.sh").unlink()
+got = telemetry_headers()
+check("telemetry helper → no plugin copy: empty headers, no error", (got.returncode, got.stdout.strip()) == (0, "{}"),
+      got.stdout + got.stderr)
+requests()
+
 # ---------------------------------------------------------------- hygiene
 check("no hook wrote outside the temp HOME state dir",
       all(p.parent == STATE_DIR or p.parent == SPOOL or p.parent == SPOOL / "done" for p in STATE_DIR.rglob("*") if p.is_file()))
